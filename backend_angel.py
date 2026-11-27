@@ -165,23 +165,32 @@ async def escaner_comida(
     objetivo: str = Form("Estar saludable y con más energía"),
 ):
     contenido_bytes = await imagen.read()
+    if not contenido_bytes:
+        raise HTTPException(status_code=400, detail="La imagen llegó vacía.")
+
     try:
+        img = Image.open(BytesIO(contenido_bytes))
+        img.verify()
         img = Image.open(BytesIO(contenido_bytes))
         img.thumbnail((800, 800))
     except Exception:
-        raise HTTPException(status_code=400, detail="No se pudo leer la imagen enviada.")
+        raise HTTPException(
+            status_code=400, detail="No se pudo leer la imagen enviada."
+        )
 
     prompt = (
-        f"El usuario acaba de tomarle foto a esta comida.\n"
+        "El usuario acaba de tomarle foto a esta comida.\n"
         f"Contexto del usuario: {edad} años, peso {peso} kg, objetivo: {objetivo}.\n\n"
-        f"Analiza la imagen como Ángel y responde con esta estructura:\n"
-        f"1. Qué comida identificas en el plato.\n"
-        f"2. Estimación aproximada de nutrientes (Calorías, Proteínas, Carbohidratos y Grasas).\n"
-        f"3. Veredicto de salud: ¿Le conviene para su objetivo y salud general?\n"
-        f"4. Un consejo rápido para mejorar el plato o acompañarlo mejor si hace falta."
+        "Analiza la imagen como Ángel y responde con esta estructura:\n"
+        "1. Qué comida identificas en el plato.\n"
+        "2. Estimación aproximada de nutrientes (Calorías, Proteínas, Carbohidratos y Grasas).\n"
+        "3. Veredicto de salud: ¿Le conviene para su objetivo y salud general?\n"
+        "4. Un consejo rápido para mejorar el plato o acompañarlo mejor si hace falta."
     )
+
     resp = generar_con_reintento([img, prompt], SYSTEM_PROMPT_ANGEL, temperature=0.5)
-    return {"respuesta": resp.text}
+    texto_respuesta = resp.text if hasattr(resp, "text") else str(resp)
+    return {"respuesta": texto_respuesta}
 
 
 @app.post("/chat")
